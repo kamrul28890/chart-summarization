@@ -1,30 +1,25 @@
 # Datasets
 
-This folder contains the small publishable sample dataset used for the completed 200-image run.
+This directory separates small publishable inputs from large local-only datasets.
 
-## Included
+## Tracked Sample
 
 ```text
-datasets/
-`-- sample/
-    `-- antu_todo_200_charts.zip
+sample/
+`-- antu_todo_200_charts.zip
 ```
 
 The sample ZIP is small enough to keep in GitHub and is the default input for `run_pipeline.py`.
 
-## Full Local Dataset
-
-The full dataset has already been placed locally by the project owner as:
+## Local Raw Data
 
 ```text
-chart images/
-chart images.zip
+local/
+|-- Chart-Dataset.zip
+|-- chart-images.zip
+`-- chart-images/
 ```
 
-That full copy is intentionally excluded from Git because it is approximately 5.3 GB and contains more than 84,000 image files. A normal GitHub repository should not store that directly. Future public releases should use an external dataset host or Git LFS with confirmed quota.
+`datasets/local/` is ignored by Git. It holds raw datasets and extracted full-image folders that are too large for normal repository storage.
 
-To run against the full local folder:
-
-```powershell
-python run_pipeline.py --input "chart images" --qwen-max-pixels 401408
-```
+Use external storage, a dataset registry, or Git LFS with confirmed quota before publishing those raw files.

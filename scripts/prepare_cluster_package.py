@@ -502,7 +502,11 @@ python merge_cluster_outputs.py --input-dir cluster_outputs --output-prefix clus
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Prepare cluster notebook and 10 dataset ZIP shards.")
-    parser.add_argument("--input", default="chart images", help="Full local chart image folder.")
+    parser.add_argument(
+        "--input",
+        default="datasets/local/chart-images",
+        help="Full local chart image folder.",
+    )
     parser.add_argument("--output", default=PACKAGE_NAME, help="Output package folder.")
     parser.add_argument("--parts", type=int, default=10, help="Number of dataset shards.")
     return parser.parse_args()

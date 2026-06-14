@@ -133,6 +133,11 @@ def parse_args():
         default=250,
         help="Max new tokens for each Qwen summary.",
     )
+    parser.add_argument(
+        "--no-progress",
+        action="store_true",
+        help="Disable tqdm progress output for long redirected Windows runs.",
+    )
     return parser.parse_args()
 
 
@@ -210,7 +215,7 @@ def import_manifest_if_needed(conn: sqlite3.Connection, manifest_path: Path):
 
     conn.executemany(
         """
-        INSERT INTO images (
+        INSERT OR IGNORE INTO images (
             image_id, image_name, image_path, split, family, numeric_id,
             size_bytes, width, height, sha256, updated_at
         )
@@ -338,6 +343,7 @@ def mark_final(conn: sqlite3.Connection, image_id: str, status: str, error: str 
 
 
 def main():
+    stage_started = perf_counter()
     args = parse_args()
     manifest_path = Path(args.manifest)
     run_dir = Path(args.runs_dir) / args.run_id
@@ -393,10 +399,21 @@ def main():
     conn.commit()
 
     done_count = 0
-    progress = tqdm(stage_rows, desc=f"Stage {part_index}", unit="img")
+    failed_count = 0
+    durations = []
+    progress = stage_rows if args.no_progress else tqdm(stage_rows, desc=f"Stage {part_index}", unit="img")
     for row in progress:
         started = perf_counter()
         image_id = row["image_id"]
+        if not args.no_progress:
+            progress.set_postfix(
+                {
+                    "current": row["image_name"][:24],
+                    "done": done_count,
+                    "failed": failed_count,
+                    "part": part_index,
+                }
+            )
         mark_running(conn, image_id)
         result = {
             "image_id": image_id,
@@ -425,27 +442,54 @@ def main():
                 )
             result["english_summary"] = english_summary
             result["bangla_summary"] = bangla_summary
-            result["seconds"] = f"{perf_counter() - started:.2f}"
+            elapsed = perf_counter() - started
+            result["seconds"] = f"{elapsed:.2f}"
             result["completed_at"] = now_iso()
             append_result(part_path, result)
             mark_final(conn, image_id, "done")
             done_count += 1
+            durations.append(elapsed)
         except Exception as exc:
             error = f"{type(exc).__name__}: {exc}"
             result["status"] = "failed"
             result["error"] = error
-            result["seconds"] = f"{perf_counter() - started:.2f}"
+            elapsed = perf_counter() - started
+            result["seconds"] = f"{elapsed:.2f}"
             result["completed_at"] = now_iso()
             append_result(part_path, result)
             mark_final(conn, image_id, "failed", error)
+            failed_count += 1
+            durations.append(elapsed)
         conn.execute(
             "UPDATE run_parts SET row_count = row_count + 1 WHERE part_index = ?",
             (part_index,),
         )
         conn.commit()
-        progress.set_postfix({"done": done_count, "part": part_index})
+        if not args.no_progress:
+            avg_seconds = sum(durations) / len(durations) if durations else 0
+            remaining = len(stage_rows) - len(durations)
+            eta_minutes = (avg_seconds * remaining) / 60 if avg_seconds else 0
+            progress.set_postfix(
+                {
+                    "last_s": f"{elapsed:.1f}",
+                    "avg_s": f"{avg_seconds:.1f}",
+                    "eta_min": f"{eta_minutes:.1f}",
+                    "done": done_count,
+                    "failed": failed_count,
+                    "part": part_index,
+                }
+            )
 
     print(f"Wrote stage results to {part_path}")
+    stage_seconds = perf_counter() - stage_started
+    avg_seconds = sum(durations) / len(durations) if durations else 0
+    throughput = (len(durations) / stage_seconds) * 3600 if stage_seconds > 0 else 0
+    print(
+        "Stage summary: "
+        f"processed={len(durations)}, done={done_count}, failed={failed_count}, "
+        f"total_minutes={stage_seconds / 60:.1f}, avg_seconds_per_image={avg_seconds:.1f}, "
+        f"throughput_images_per_hour={throughput:.1f}"
+    )
     print_status(conn)
 
 
