@@ -18,7 +18,7 @@ Long-running chart summarization can be interrupted by GPU memory pressure, Wind
 Run this once:
 
 ```powershell
-python scripts/build_manifest.py --input "chart images" --output manifests/full_dataset_manifest.csv
+python scripts/build_manifest.py --input "datasets/local/chart-images" --output manifests/full_dataset_manifest.csv
 ```
 
 This creates one row per image with:
@@ -35,7 +35,7 @@ This creates one row per image with:
 For a quick smoke test:
 
 ```powershell
-python scripts/build_manifest.py --input "chart images" --output manifests/smoke_manifest.csv --limit 20
+python scripts/build_manifest.py --input "datasets/local/chart-images" --output manifests/smoke_manifest.csv --limit 20
 ```
 
 ## Step 2: Preview The Next Stage

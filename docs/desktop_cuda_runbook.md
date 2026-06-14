@@ -113,8 +113,8 @@ python run_pipeline.py --qwen-max-pixels 401408
 
 ## Full Local Dataset
 
-The full dataset is expected locally as `chart images/`. It is not committed because it is about 5.3 GB and contains more than 84,000 files.
+The full dataset is expected locally as `datasets/local/chart-images/`. It is not committed because it is about 5.3 GB and contains more than 84,000 files.
 
 ```powershell
-python run_pipeline.py --input "chart images" --qwen-max-pixels 401408
+python run_pipeline.py --input "datasets/local/chart-images" --qwen-max-pixels 401408
 ```

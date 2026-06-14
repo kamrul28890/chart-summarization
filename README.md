@@ -1,35 +1,30 @@
-# Chart Summarization with Qwen2.5-VL
+# Chart Summarization Pipeline
 
-This repository contains a local research pipeline for generating natural-language summaries of chart images. The current implementation uses `Qwen/Qwen2.5-VL-7B-Instruct` for visual chart understanding and `facebook/nllb-200-distilled-600M` for optional English-to-Bangla translation.
+Local research pipeline for generating English chart summaries with Qwen2.5-VL and Bangla translations with Meta/Facebook NLLB.
 
-In simple terms: the system takes chart images, asks a vision-language model to explain the main pattern in each chart, optionally translates that explanation into Bangla, and saves the results as CSV/XLSX files for review.
+## Current Status
 
-## What Has Been Done
+The full Chart-Dataset run is complete.
 
-- Converted the original Colab notebook workflow into a repeatable desktop Python runner: `run_pipeline.py`.
-- Added a CUDA-friendly configuration for an 8 GB RTX 3070 using 4-bit NF4 quantization.
-- Ran a successful 200-image end-to-end test with reduced image-token budget to fit within available VRAM.
-- Saved the completed run outputs under `results/`.
-- Kept the full local dataset out of Git because it is about 5.3 GB and too large for normal GitHub repository storage.
-- Documented setup, execution, directory structure, technical design, and future work.
+- Images processed: 15,049 / 15,049
+- English summary model: `Qwen/Qwen2.5-VL-3B-Instruct`
+- Translation model: `facebook/nllb-200-distilled-600M`
+- Qwen mode: FP16, CUDA, no quantization
+- Image budget: `--qwen-max-pixels 401408`
+- Summary length cap: `--max-new-tokens 250`
+- Failed rows: 0
 
-## Current Results
+Final promoted outputs:
 
-The latest completed run processed 200 chart images using:
+```text
+results/full-chart-dataset/
+|-- chart_dataset_qwen25vl_3b_fp16_nllb_bangla.csv
+`-- chart_dataset_qwen25vl_3b_fp16_nllb_bangla.xlsx
+```
 
-- Model: `Qwen/Qwen2.5-VL-7B-Instruct`
-- Quantization: 4-bit NF4 via bitsandbytes
-- Image token budget: `--qwen-max-pixels 401408`
-- Translation: enabled with NLLB
-- Runtime: 166.8 minutes
-- Average speed: 49.4 seconds/image
+The original staged run artifacts remain under `runs/chart_dataset_qwen25vl_3b_fp16_final/`, which is ignored by Git because it contains local state, logs, and intermediate part files.
 
-Published result files:
-
-- `results/qwen2_5_vl_200_chart_summaries.csv`
-- `results/qwen2_5_vl_200_chart_summaries.xlsx`
-
-## Directory Structure
+## Repository Layout
 
 ```text
 .
@@ -37,42 +32,36 @@ Published result files:
 |-- requirements.txt
 |-- run_pipeline.py
 |-- run_pipeline_fp16.py
+|-- run_staged_pipeline.py
+|-- run_staged_qwen3b_fp16.py
+|-- run_chart_dataset_final_3b_fp16.py
 |-- datasets/
 |   |-- README.md
-|   `-- sample/
-|       `-- antu_todo_200_charts.zip
+|   |-- sample/
+|   `-- local/                 # ignored raw local datasets
 |-- docs/
+|   |-- ai_coding_workflow.md
 |   |-- desktop_cuda_runbook.md
-|   |-- project_status.md
+|   |-- staged_workflow.md
 |   `-- technical_outline.md
 |-- notebooks/
-|   `-- Uthpol_DataSet_Pipeline_Qwen2_5_VL_7B_Instruct.ipynb
-`-- results/
-    |-- README.md
-    |-- qwen2_5_vl_200_chart_summaries.csv
-    `-- qwen2_5_vl_200_chart_summaries.xlsx
+|-- results/
+|   |-- README.md
+|   |-- full-chart-dataset/
+|   `-- archive/
+|-- scripts/
+|   |-- benchmarks/
+|   |-- build_manifest.py
+|   |-- check_progress.py
+|   |-- merge_staged_results.py
+|   |-- run_continuous_train_s.ps1
+|   `-- run_nllb_translation.py
+`-- cluster_qwen25vl_7b_fp16_nllb/
 ```
 
-Generated working folders are intentionally ignored:
+Generated folders such as `.venv/`, `data/`, `manifests/`, `outputs/`, `reports/`, and `runs/` are local-only and ignored.
 
-- `data/`: extracted ZIP contents used during local runs
-- `outputs/`: scratch outputs from local runs
-- `.venv/`: local Python environment
-- `chart images/` and `chart images.zip`: full local dataset copy, not committed
-
-## How The Pipeline Works
-
-1. The input can be a folder or ZIP of chart images.
-2. ZIP inputs are extracted under `data/extracted/`.
-3. Images are found recursively.
-4. Qwen2.5-VL receives each chart image plus a structured chart-analysis prompt.
-5. The model returns one English paragraph per chart.
-6. If translation is enabled, NLLB translates the English summary into Bangla.
-7. The pipeline writes a partial CSV after each image and a final XLSX at the end.
-
-## Quick Start
-
-Create and activate a Python environment:
+## Setup
 
 ```powershell
 py -3.10 -m venv .venv
@@ -88,32 +77,42 @@ Verify CUDA:
 python -c "import torch; print(torch.__version__); print(torch.cuda.is_available()); print(torch.cuda.get_device_name(0))"
 ```
 
-Run a small smoke test:
+## Common Commands
+
+Run a small sample smoke test:
 
 ```powershell
 python run_pipeline.py --limit 2 --no-translate --qwen-max-pixels 401408
 ```
 
-Run the included 200-image sample:
+Check full staged-run progress:
 
 ```powershell
-python run_pipeline.py --qwen-max-pixels 401408
+.\.venv\Scripts\python.exe scripts\check_progress.py --show-next
 ```
 
-Use a full local dataset folder:
+Resume the final staged Qwen run if needed:
 
 ```powershell
-python run_pipeline.py --input "chart images" --qwen-max-pixels 401408
+.\scripts\run_continuous_train_s.ps1
 ```
 
-## Future Work
+Check NLLB translation status:
 
-- Run the pipeline on the full local dataset in batches.
-- Add resume support so interrupted full-dataset runs skip already summarized images.
-- Add automatic quality checks for empty, repeated, or malformed summaries.
-- Compare Qwen2.5-VL results against smaller or faster chart-understanding models.
-- Add evaluation metrics using a labeled reference subset.
-- Package a reproducible experiment manifest with model version, prompt, runtime settings, and hardware details.
+```powershell
+.\.venv\Scripts\python.exe scripts\run_nllb_translation.py --status
+```
 
-See `docs/project_status.md` and `docs/technical_outline.md` for a fuller research and engineering overview.
-For full-dataset staged processing, see `docs/staged_workflow.md`.
+Merge staged English-only parts:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\merge_staged_results.py `
+  --run-dir runs\chart_dataset_qwen25vl_3b_fp16_final
+```
+
+## Notes
+
+- Raw full datasets are intentionally stored in `datasets/local/` and ignored by Git.
+- Publishable results belong in `results/`.
+- Reproducibility notes and GPU runbooks live in `docs/`.
+- The full translated dataset is available locally at `results/full-chart-dataset/`.

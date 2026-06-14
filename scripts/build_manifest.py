@@ -8,6 +8,15 @@ from tqdm.auto import tqdm
 
 
 IMAGE_EXTS = {".png", ".jpg", ".jpeg"}
+SPLIT_ALIASES = {
+    "training": "train",
+    "train": "train",
+    "testing": "test",
+    "test": "test",
+    "validation": "valid",
+    "valid": "valid",
+    "val": "valid",
+}
 
 
 def parse_args():
@@ -16,7 +25,7 @@ def parse_args():
     )
     parser.add_argument(
         "--input",
-        default="chart images",
+        default="datasets/local/chart-images",
         help="Folder containing chart images.",
     )
     parser.add_argument(
@@ -40,7 +49,7 @@ def parse_args():
 
 def parse_name(path: Path) -> tuple[str, str, int | None]:
     parts = path.stem.split("_")
-    split = parts[0] if parts else ""
+    split = SPLIT_ALIASES.get(parts[0].lower(), parts[0]) if parts else ""
     family = parts[1] if len(parts) >= 3 else ""
     numeric_id = int(parts[-1]) if parts and parts[-1].isdigit() else None
     return split, family, numeric_id

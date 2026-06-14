@@ -7,8 +7,8 @@ Assessment date: 2026-05-11
 The full local dataset is stored outside Git as:
 
 ```text
-chart images/
-chart images.zip
+datasets/local/chart-images/
+datasets/local/chart-images.zip
 ```
 
 It is intentionally ignored because it is too large for normal GitHub storage.
